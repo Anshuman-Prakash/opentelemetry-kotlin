@@ -4,6 +4,7 @@ import io.opentelemetry.exporter.logging.LoggingSpanExporter
 import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
 import io.opentelemetry.kotlin.aliases.OtelJavaIdGenerator
 import io.opentelemetry.kotlin.aliases.OtelJavaResource
 import io.opentelemetry.kotlin.aliases.OtelJavaScopeConfigurator
@@ -66,11 +67,8 @@ internal class CompatTracerProviderConfig(
     // Building earlier calls' processors would leave them without a shutdown.
     private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
 
+    // Applied when the provider is built, so it wins over a service.name set by resource { } in any order.
     override var serviceName: String? = null
-        set(value) {
-            field = value
-            value?.let { resourceAttrs.setStringAttribute(ServiceAttributes.SERVICE_NAME, it) }
-        }
 
     override fun resource(schemaUrl: String?, attributes: AttributesMutator.() -> Unit) {
         resourceSchemaUrl = schemaUrl
@@ -167,6 +165,12 @@ internal class CompatTracerProviderConfig(
         OtelJavaSdkTracerProviderUtil.setTracerConfigurator(builder, scopeConfigurator)
     }
 
+    private fun resourceAttributes(): OtelJavaAttributes {
+        val attrs = resourceAttrs.otelJavaAttributes()
+        val name = serviceName ?: return attrs
+        return attrs.toBuilder().put(ServiceAttributes.SERVICE_NAME, name).build()
+    }
+
     fun build(
         clock: Clock,
         idGenerator: IdGenerator,
@@ -189,7 +193,7 @@ internal class CompatTracerProviderConfig(
         builder.setSpanLimits(spanLimitsConfig.build())
         tracerConfigurator?.let(::applyTracerConfigurator)
         val resource = ResourceAdapter(
-            OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
+            OtelJavaResource.create(resourceAttributes(), resourceSchemaUrl)
         )
         val merged = baseResource.merge(resource)
         if (merged.attributes.isNotEmpty() || merged.schemaUrl != null) {

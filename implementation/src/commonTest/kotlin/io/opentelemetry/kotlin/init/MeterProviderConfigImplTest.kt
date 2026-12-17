@@ -123,4 +123,14 @@ internal class MeterProviderConfigImplTest {
         }.generateMetricsConfig(base)
         assertEquals(value, cfg.resource.attributes[ServiceAttributes.SERVICE_NAME])
     }
+
+    @Test
+    fun testServiceNamePrecedenceOverLaterResource() {
+        val value = "custom"
+        val cfg = MeterProviderConfigImpl(clock, NoopSdkErrorHandler).apply {
+            serviceName = value
+            resource(mapOf(ServiceAttributes.SERVICE_NAME to "res"))
+        }.generateMetricsConfig(base)
+        assertEquals(value, cfg.resource.attributes[ServiceAttributes.SERVICE_NAME])
+    }
 }

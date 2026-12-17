@@ -4,6 +4,7 @@ import io.opentelemetry.exporter.logging.SystemOutLogRecordExporter
 import io.opentelemetry.kotlin.COMPAT_DEFAULT_TIMEOUT_MS
 import io.opentelemetry.kotlin.Clock
 import io.opentelemetry.kotlin.ExperimentalApi
+import io.opentelemetry.kotlin.aliases.OtelJavaAttributes
 import io.opentelemetry.kotlin.aliases.OtelJavaLoggerConfig
 import io.opentelemetry.kotlin.aliases.OtelJavaResource
 import io.opentelemetry.kotlin.aliases.OtelJavaScopeConfigurator
@@ -52,11 +53,8 @@ internal class CompatLoggerProviderConfig(
     internal var logRecordLimits: AttributeLimitsBehavior = AttributeLimitsBehavior()
         private set
     private var loggerConfigurator: LoggerConfigurator? = null
+    // Applied when the provider is built, so it wins over a service.name set by resource { } in any order.
     override var serviceName: String? = null
-        set(value) {
-            field = value
-            value?.let { resourceAttrs.setStringAttribute(ServiceAttributes.SERVICE_NAME, it) }
-        }
 
     private val resourceAttrs = CompatAttributesModel()
     private var resourceSchemaUrl: String? = null
@@ -137,6 +135,12 @@ internal class CompatLoggerProviderConfig(
         OtelJavaSdkLoggerProviderUtil.setLoggerConfigurator(builder, scopeConfigurator)
     }
 
+    private fun resourceAttributes(): OtelJavaAttributes {
+        val attrs = resourceAttrs.otelJavaAttributes()
+        val name = serviceName ?: return attrs
+        return attrs.toBuilder().put(ServiceAttributes.SERVICE_NAME, name).build()
+    }
+
     fun build(
         clock: Clock,
         baseResource: Resource = ResourceAdapter(OtelJavaResource.builder().build()),
@@ -148,7 +152,7 @@ internal class CompatLoggerProviderConfig(
         builder.setLogLimits { otelJavaLogLimits }
         loggerConfigurator?.let(::applyLoggerConfigurator)
         val resource = ResourceAdapter(
-            OtelJavaResource.create(resourceAttrs.otelJavaAttributes(), resourceSchemaUrl)
+            OtelJavaResource.create(resourceAttributes(), resourceSchemaUrl)
         )
         val merged = baseResource.merge(resource)
         if (merged.attributes.isNotEmpty() || merged.schemaUrl != null) {
