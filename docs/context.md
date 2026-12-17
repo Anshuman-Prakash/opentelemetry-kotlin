@@ -234,16 +234,22 @@ current, and every span started inside the block becomes its child:
 ```kotlin context-nesting
 fun nesting(tracer: Tracer) {
     val parent = tracer.startSpan("parent")
-    Span.storeInContext(Context.current(), parent).runWithContext {
-        // startSpan() reads Context.current(), so "child" is a child of "parent".
-        val child = tracer.startSpan("child")
-        Span.storeInContext(Context.current(), child).runWithContext {
-            tracer.startSpan("grandchild").end() // a child of "child"
+    try {
+        Span.storeInContext(Context.current(), parent).runWithContext {
+            // startSpan() reads Context.current(), so "child" is a child of "parent".
+            val child = tracer.startSpan("child")
+            try {
+                Span.storeInContext(Context.current(), child).runWithContext {
+                    tracer.startSpan("grandchild").end() // a child of "child"
+                }
+            } finally {
+                child.end()
+            }
+            // "parent" is the current span again here.
         }
-        child.end()
-        // "parent" is the current span again here.
+    } finally {
+        parent.end()
     }
-    parent.end()
 }
 ```
 
@@ -402,13 +408,16 @@ suspend fun loadProfile(tracer: Tracer) {
     val span = tracer.startSpan("load-profile")
     val ctx = Span.storeInContext(Context.current(), span)
 
-    withContext(Dispatchers.IO + ctx.asCoroutineContextElement()) {
-        delay(100) // suspend, then resume, possibly on another thread
+    try {
+        withContext(Dispatchers.IO + ctx.asCoroutineContextElement()) {
+            delay(100) // suspend, then resume, possibly on another thread
 
-        // ctx is still current here, so this is a child of "load-profile".
-        tracer.startSpan("parse-profile").end()
+            // ctx is still current here, so this is a child of "load-profile".
+            tracer.startSpan("parse-profile").end()
+        }
+    } finally {
+        span.end() // also ends the span if the coroutine fails or is cancelled
     }
-    span.end()
 }
 ```
 
@@ -498,11 +507,15 @@ fun pitfalls(tracer: Tracer) {
     // Don't: attach() without detach() leaves the span current after the work has finished.
     // Span.storeInContext(Context.current(), span).attach()
 
-    // Do: make the span current for exactly as long as the work runs.
-    Span.storeInContext(Context.current(), span).runWithContext {
-        doWork()
+    // Do: make the span current for exactly as long as the work runs, and end it even if the
+    // work throws.
+    try {
+        Span.storeInContext(Context.current(), span).runWithContext {
+            doWork()
+        }
+    } finally {
+        span.end()
     }
-    span.end()
 }
 ```
 

@@ -15,12 +15,15 @@ suspend fun loadProfile(tracer: Tracer) {
     val span = tracer.startSpan("load-profile")
     val ctx = Span.storeInContext(Context.current(), span)
 
-    withContext(Dispatchers.IO + ctx.asCoroutineContextElement()) {
-        delay(100) // suspend, then resume, possibly on another thread
+    try {
+        withContext(Dispatchers.IO + ctx.asCoroutineContextElement()) {
+            delay(100) // suspend, then resume, possibly on another thread
 
-        // ctx is still current here, so this is a child of "load-profile".
-        tracer.startSpan("parse-profile").end()
+            // ctx is still current here, so this is a child of "load-profile".
+            tracer.startSpan("parse-profile").end()
+        }
+    } finally {
+        span.end() // also ends the span if the coroutine fails or is cancelled
     }
-    span.end()
 }
 // end-region

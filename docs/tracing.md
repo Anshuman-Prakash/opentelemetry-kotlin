@@ -82,7 +82,8 @@ when the span starts.
 
 Use a key from the [semantic conventions](https://opentelemetry.io/docs/specs/semconv/) where one
 fits, so backends know what the attribute means. The `semconv` module
-(`io.opentelemetry.kotlin:semconv`) has constants for every key. Most are marked `@IncubatingApi`
+(`io.opentelemetry.kotlin:semconv`) has constants for every key, except those in the `dotnet`,
+`aspnetcore` and `signalr` namespaces. Most are marked `@IncubatingApi`
 because they can change between semantic convention versions, so opt in with
 `@OptIn(IncubatingApi::class)`. Where no key fits, namespace your own, like `cart.id` above.
 
@@ -153,15 +154,17 @@ fun placeOrder(tracer: Tracer) {
     val order = tracer.startSpan("place-order")
     val ctx = Span.storeInContext(Context.current(), order)
 
-    // Spans started while "place-order" is in the current context are its children.
-    ctx.runWithContext {
-        tracer.startSpan("reserve-stock").end()
+    try {
+        // Spans started while "place-order" is in the current context are its children.
+        ctx.runWithContext {
+            tracer.startSpan("reserve-stock").end()
+        }
+
+        // Or pass the parent explicitly, e.g. from a callback that runs on another thread.
+        tracer.startSpan("send-receipt", parentContext = ctx).end()
+    } finally {
+        order.end()
     }
-
-    // Or pass the parent explicitly, e.g. from a callback that runs on another thread.
-    tracer.startSpan("send-receipt", parentContext = ctx).end()
-
-    order.end()
 }
 ```
 

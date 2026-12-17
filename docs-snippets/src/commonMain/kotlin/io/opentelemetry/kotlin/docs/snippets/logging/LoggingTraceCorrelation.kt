@@ -13,14 +13,16 @@ fun checkout(otel: OpenTelemetry) {
     val span = tracer.startSpan("checkout")
     val ctx = Span.storeInContext(Context.current(), span)
 
-    // Logs emitted while the span is current get its trace and span IDs.
-    ctx.runWithContext {
-        logger.emit(body = "Payment accepted", severityNumber = SeverityNumber.INFO)
+    try {
+        // Logs emitted while the span is current get its trace and span IDs.
+        ctx.runWithContext {
+            logger.emit(body = "Payment accepted", severityNumber = SeverityNumber.INFO)
+        }
+
+        // Or pass the context explicitly, e.g. from a callback that runs on another thread.
+        logger.emit(body = "Receipt sent", severityNumber = SeverityNumber.INFO, context = ctx)
+    } finally {
+        span.end()
     }
-
-    // Or pass the context explicitly, e.g. from a callback that runs on another thread.
-    logger.emit(body = "Receipt sent", severityNumber = SeverityNumber.INFO, context = ctx)
-
-    span.end()
 }
 // end-region

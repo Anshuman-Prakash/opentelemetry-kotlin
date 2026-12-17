@@ -19,10 +19,13 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
         tracer.startSpan("GET /orders", parentContext = remoteCtx, spanKind = SpanKind.SERVER)
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
-    Span.storeInContext(remoteCtx, span).runWithContext {
-        val tier = Baggage.current().getValue("user.tier")
-        println("handling request for a $tier user")
+    try {
+        Span.storeInContext(remoteCtx, span).runWithContext {
+            val tier = Baggage.current().getValue("user.tier")
+            println("handling request for a $tier user")
+        }
+    } finally {
+        span.end() // also ends the span if handling the request fails
     }
-    span.end()
 }
 // end-region

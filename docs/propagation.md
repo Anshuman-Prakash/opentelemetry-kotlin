@@ -251,13 +251,16 @@ fun sendRequest(otel: OpenTelemetry, request: OutgoingRequest) {
     val span = tracer.startSpan("GET", spanKind = SpanKind.CLIENT)
     val ctx = Span.storeInContext(Context.current(), span)
 
-    ctx.runWithContext {
-        // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
-        otel.propagator.inject(ctx, request, outgoingRequestSetter)
+    try {
+        ctx.runWithContext {
+            // 2. Inject the context that holds the CLIENT span, so the server becomes its child.
+            otel.propagator.inject(ctx, request, outgoingRequestSetter)
 
-        // 3. Send the request with your HTTP client.
+            // 3. Send the request with your HTTP client.
+        }
+    } finally {
+        span.end() // also ends the span if the request fails
     }
-    span.end()
 }
 ```
 
@@ -281,11 +284,14 @@ fun handleRequest(otel: OpenTelemetry, request: IncomingRequest) {
         tracer.startSpan("GET /orders", parentContext = remoteCtx, spanKind = SpanKind.SERVER)
 
     // 3. Make the span, plus any baggage the caller sent, current while handling the request.
-    Span.storeInContext(remoteCtx, span).runWithContext {
-        val tier = Baggage.current().getValue("user.tier")
-        println("handling request for a $tier user")
+    try {
+        Span.storeInContext(remoteCtx, span).runWithContext {
+            val tier = Baggage.current().getValue("user.tier")
+            println("handling request for a $tier user")
+        }
+    } finally {
+        span.end() // also ends the span if handling the request fails
     }
-    span.end()
 }
 ```
 
