@@ -5,7 +5,10 @@ import io.opentelemetry.kotlin.attributes.AttributesMutator
 import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
 import io.opentelemetry.kotlin.attributes.compatOtelJavaAttributes
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.tracing.Span
 import io.opentelemetry.kotlin.tracing.SpanContext
@@ -33,6 +36,16 @@ internal class ReadWriteSpanAdapter(
         get() = SpanAdapter(impl, readableSpan.parent, readableSpan.spanKind, sdkErrorHandler)
 
     override fun setName(name: String) {
+        if (name.isBlank()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "Span.setName",
+                    message = "Span name must be non-empty",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return
+        }
         impl.updateName(name)
     }
 

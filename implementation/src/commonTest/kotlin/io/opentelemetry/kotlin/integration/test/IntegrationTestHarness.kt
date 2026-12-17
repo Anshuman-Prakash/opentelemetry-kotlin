@@ -19,6 +19,7 @@ internal class IntegrationTestHarness(
     override val kotlinApi: OpenTelemetry by lazy {
         createOpenTelemetry {
             clock(fakeClock)
+            errorHandler(sdkErrorHandler)
             idGenerator { IdGeneratorImpl(Random(0)) }
             tracerProvider { tracerProviderConfig() }
             loggerProvider { loggerProviderConfig() }

@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin.framework
 import io.opentelemetry.kotlin.ExperimentalApi
 import io.opentelemetry.kotlin.OpenTelemetry
 import io.opentelemetry.kotlin.clock.FakeClock
+import io.opentelemetry.kotlin.error.FakeSdkErrorHandler
 import io.opentelemetry.kotlin.framework.serialization.conversion.toSerializable
 import io.opentelemetry.kotlin.init.LoggerProviderConfigDsl
 import io.opentelemetry.kotlin.init.TracerProviderConfigDsl
@@ -47,6 +48,11 @@ abstract class OtelKotlinTestRule(context: TestCoroutineScheduler) {
      * Fake clock used by the test harness.
      */
     val fakeClock: FakeClock = FakeClock()
+
+    /**
+     * Collects the errors the SDK reports. Implementations should pass it to `errorHandler()`.
+     */
+    val sdkErrorHandler: FakeSdkErrorHandler = FakeSdkErrorHandler()
 
     private val scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher(context))
     private val spanExporter = InMemorySpanExporter()

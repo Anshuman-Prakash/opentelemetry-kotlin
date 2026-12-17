@@ -11,7 +11,10 @@ import io.opentelemetry.kotlin.attributes.OtelJavaAttributesMutator
 import io.opentelemetry.kotlin.attributes.attributeSink
 import io.opentelemetry.kotlin.attributes.compatOtelJavaAttributes
 import io.opentelemetry.kotlin.attributes.convertToMap
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuard
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.tracing.Span
@@ -43,6 +46,16 @@ internal class SpanAdapter(
         }
 
     override fun setName(name: String) {
+        if (name.isBlank()) {
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "Span.setName",
+                    message = "Span name must be non-empty",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return
+        }
         sdkErrorHandler.sdkGuard("Span.setName failed") {
             impl.updateName(name)
         }

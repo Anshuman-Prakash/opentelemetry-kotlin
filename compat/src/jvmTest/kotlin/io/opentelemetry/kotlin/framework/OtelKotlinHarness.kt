@@ -15,6 +15,7 @@ internal class OtelKotlinHarness(scheduler: TestCoroutineScheduler) :
     override val kotlinApi: OpenTelemetry by lazy {
         createCompatOpenTelemetry {
             clock(fakeClock)
+            errorHandler(sdkErrorHandler)
             idGenerator { FakeIdGenerator() }
             tracerProvider { tracerProviderConfig() }
             loggerProvider { loggerProviderConfig() }

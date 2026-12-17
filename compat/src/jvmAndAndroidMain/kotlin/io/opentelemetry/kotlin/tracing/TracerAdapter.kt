@@ -5,7 +5,10 @@ import io.opentelemetry.kotlin.aliases.OtelJavaSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaTracer
 import io.opentelemetry.kotlin.context.Context
 import io.opentelemetry.kotlin.context.toOtelJavaContext
+import io.opentelemetry.kotlin.error.SdkError
 import io.opentelemetry.kotlin.error.SdkErrorHandler
+import io.opentelemetry.kotlin.error.SdkErrorSeverity
+import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.sdkGuardOrDefault
 import io.opentelemetry.kotlin.error.userCode
 import io.opentelemetry.kotlin.tracing.ext.toOtelJavaSpanKind
@@ -38,6 +41,20 @@ internal class TracerAdapter(
         val parentCtx = sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
             (parentContext ?: Context.current()).toOtelJavaContext()
         } ?: return invalidSpan
+
+        if (name.isBlank()) {
+            // the name is required but the parent must not be dropped, so propagate it
+            sdkErrorHandler.reportError(
+                SdkError.ApiMisuse(
+                    api = "Tracer.startSpan",
+                    message = "Span name must be non-empty",
+                    severity = SdkErrorSeverity.WARNING,
+                )
+            )
+            return sdkErrorHandler.sdkGuardOrDefault(invalidSpan) {
+                Span.nonRecording(OtelJavaSpan.fromContext(parentCtx).spanContext.toOtelKotlinSpanContext())
+            }
+        }
 
         return sdkErrorHandler.sdkGuardOrDefault(null, "Tracer.startSpan failed") {
             createSpan(name, parentCtx, spanKind, startTimestamp, action)
