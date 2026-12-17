@@ -19,9 +19,8 @@ import io.opentelemetry.kotlin.init.defaultCompatBehaviorReader
  * The caller owns the returned instance and should call [OpenTelemetrySdk.shutdown] when telemetry
  * is no longer needed.
  *
- * It's not possible to obtain a reference to the Java API using this function. If this is a
- * requirement because you have existing instrumentation, it's recommended to call
- * [toOtelKotlinApi] instead.
+ * Call [toOtelJavaApi] on the returned instance to get the opentelemetry-java `OpenTelemetry` it
+ * delegates to, e.g. to pass it to existing Java instrumentation.
  */
 @ExperimentalApi
 public fun createCompatOpenTelemetry(

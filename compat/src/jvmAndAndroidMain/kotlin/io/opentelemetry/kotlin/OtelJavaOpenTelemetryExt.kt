@@ -53,6 +53,7 @@ public fun OtelJavaOpenTelemetry.toOtelKotlinApi(
         propagator = TextMapPropagatorAdapter(propagators.textMapPropagator).guarded(errorHandler),
         sdkErrorHandler = errorHandler,
         processWideState = processWideState,
+        javaOpenTelemetry = this,
     )
 }
 

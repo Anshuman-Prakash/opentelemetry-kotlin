@@ -16,8 +16,12 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * Constructs an [OtelJavaOpenTelemetry] instance that makes the Kotlin implementation conform
- * to the opentelemetry-java API.
+ * Returns an [OtelJavaOpenTelemetry] instance for this SDK.
+ *
+ * If the receiver was created by [toOtelKotlinApi], this returns the original opentelemetry-java
+ * instance. If it was created by [createCompatOpenTelemetry], this returns the opentelemetry-java
+ * providers it delegates to. Otherwise, this constructs an instance that makes the Kotlin
+ * implementation conform to the opentelemetry-java API.
  *
  * End-users should generally not use this function and should call [createCompatOpenTelemetry]
  * or [toOtelKotlinApi] instead.
@@ -36,6 +40,9 @@ import java.util.WeakHashMap
 public fun OpenTelemetry.toOtelJavaApi(): OtelJavaOpenTelemetry {
     if (this == NoopOpenTelemetry) {
         return OtelJavaOpenTelemetry.noop()
+    }
+    if (this is CompatOpenTelemetryImpl) {
+        otelJava?.let { return it }
     }
     val sdkErrorHandler = when (this) {
         is CompatOpenTelemetryImpl -> this.sdkErrorHandler
