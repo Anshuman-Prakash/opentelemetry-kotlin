@@ -104,7 +104,7 @@ internal class SdkObservableLongMeasurement : ObservableLongMeasurement {
 
     override fun record(value: Long, attributes: (AttributesMutator.() -> Unit)?) {
         val writer = activeWriter ?: return
-        val attrs = AttributesModel()
+        val attrs = metricAttributesModel()
         if (attributes != null) {
             attrs.attributes()
         }
@@ -128,7 +128,7 @@ internal class SdkObservableDoubleMeasurement : ObservableDoubleMeasurement {
 
     override fun record(value: Double, attributes: (AttributesMutator.() -> Unit)?) {
         val writer = activeWriter ?: return
-        val attrs = AttributesModel()
+        val attrs = metricAttributesModel()
         if (attributes != null) {
             attrs.attributes()
         }
