@@ -66,6 +66,9 @@ internal class CompatTracerProviderConfig(
     // Building earlier calls' processors would leave them without a shutdown.
     private var exportAction: (ExportConfigDsl.() -> SpanProcessor)? = null
 
+    // Whether a span processor was added to [builder], so tracers can report that none is registered.
+    private var hasSpanProcessor = false
+
     override var serviceName: String? = null
         set(value) {
             field = value
@@ -124,6 +127,7 @@ internal class CompatTracerProviderConfig(
                 is SimpleSpanProcessorBehavior -> {
                     if (behavior.exporter?.console != null) {
                         builder.addSpanProcessor(OtelJavaSimpleSpanProcessor.create(exporter))
+                        hasSpanProcessor = true
                     }
                 }
                 is BatchSpanProcessorBehavior -> {
@@ -134,6 +138,7 @@ internal class CompatTracerProviderConfig(
                         behavior.maxQueueSize?.let { batchBuilder.setMaxQueueSize(it) }
                         behavior.maxExportBatchSize?.let { batchBuilder.setMaxExportBatchSize(it) }
                         builder.addSpanProcessor(batchBuilder.build())
+                        hasSpanProcessor = true
                     }
                 }
             }
@@ -202,8 +207,9 @@ internal class CompatTracerProviderConfig(
             sdkErrorHandler.guardOrDefault(null, EXPORT_FAILED) { ExportConfigDslImpl(clock, sdkErrorHandler).action() }
         }?.let { processor ->
             builder.addSpanProcessor(OtelJavaSpanProcessorAdapter(processor, sdkErrorHandler, timeoutMs))
+            hasSpanProcessor = true
         }
-        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs)
+        return TracerProviderAdapter(builder.build(), sdkErrorHandler, timeoutMs, hasSpanProcessor)
     }
 
     fun toBehavior(): TracerProviderBehavior =

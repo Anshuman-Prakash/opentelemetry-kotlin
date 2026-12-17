@@ -22,7 +22,14 @@ internal class TracerProviderAdapter(
     private val tracerProvider: OtelJavaTracerProvider,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
+    private val hasSpanProcessor: Boolean = true,
 ) : TracerProvider, TelemetryCloseable {
+
+    // opentelemetry-java's Tracer.isEnabled() only reflects the tracer config. The spec also requires
+    // false when no span processor is registered, and the Kotlin SDK returns false after shutdown.
+    @Volatile
+    private var isShutdown = false
+    private val isActive: () -> Boolean = { hasSpanProcessor && !isShutdown }
 
     private val map = ConcurrentHashMap<InstrumentationScopeInfo, TracerAdapter>()
     private val noopTracer = NoopOpenTelemetry.tracerProvider.getTracer("")
@@ -40,7 +47,7 @@ internal class TracerProviderAdapter(
             schemaUrl?.let(tracerBuilder::setSchemaUrl)
             version?.let(tracerBuilder::setInstrumentationVersion)
             val tracer = tracerBuilder.build()
-            TracerAdapter(tracer, sdkErrorHandler)
+            TracerAdapter(tracer, sdkErrorHandler, isActive)
         }
     }
 
@@ -54,7 +61,12 @@ internal class TracerProviderAdapter(
         else -> OperationResultCode.Failure
     }
 
-    override suspend fun shutdown(): OperationResultCode = when (tracerProvider) {
+    override suspend fun shutdown(): OperationResultCode {
+        isShutdown = true
+        return shutdownDelegate()
+    }
+
+    private suspend fun shutdownDelegate(): OperationResultCode = when (tracerProvider) {
         is OtelJavaSdkTracerProvider -> sdkErrorHandler.guardOrDefaultSuspend(
             OperationResultCode.Failure,
             "TracerProvider.shutdown failed",

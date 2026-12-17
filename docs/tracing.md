@@ -253,8 +253,9 @@ fun syncCart(tracer: Tracer, cart: List<String>) {
 }
 ```
 
-`Tracer.enabled()` returns false if the tracer is [disabled](#configuring-tracers-by-scope), so you
-can avoid creating spans altogether. The answer can change, so call each time rather than storing
+`Tracer.enabled()` returns false if the tracer is [disabled](#configuring-tracers-by-scope), if no
+span processor is configured, or after the SDK has shut down, so you can avoid creating spans
+altogether. The answer can change, so call each time rather than storing
 a result.
 
 ## Part 2: Configuring tracing

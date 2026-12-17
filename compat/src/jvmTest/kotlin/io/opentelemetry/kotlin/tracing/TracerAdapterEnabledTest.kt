@@ -23,10 +23,17 @@ internal class TracerAdapterEnabledTest {
         assertFalse(errorHandler.hasErrors())
     }
 
-    private fun createTracer(isEnabled: () -> Boolean): Tracer =
+    @Test
+    fun `enabled is false when the provider is not active`() {
+        assertFalse(createTracer(isActive = { false }) { true }.enabled())
+        assertFalse(errorHandler.hasErrors())
+    }
+
+    private fun createTracer(isActive: () -> Boolean = { true }, isEnabled: () -> Boolean): Tracer =
         TracerAdapter(
             FakeOtelJavaTracer(isEnabled),
             errorHandler,
+            isActive,
         )
 
     private class FakeOtelJavaTracer(private val isEnabled: () -> Boolean) : OtelJavaTracer {
